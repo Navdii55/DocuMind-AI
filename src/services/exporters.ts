@@ -1,0 +1,259 @@
+import * as XLSX from 'xlsx';
+import { jsPDF } from 'jspdf';
+import { Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
+import type { ExtractedRecord, GeneratedReport } from '../types/documind';
+
+function triggerDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function exportExtractionJson(records: ExtractedRecord[], schemaName: string) {
+  const payload = {
+    schemaName,
+    exportedAt: new Date().toISOString(),
+    records: records.map(({ category, field, value, sourceDocument, chunkId }) => ({
+      category,
+      field,
+      value,
+      sourceDocument,
+      chunkId,
+    })),
+  };
+  triggerDownload(
+    new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
+    `${schemaName.toLowerCase().replace(/\s+/g, '_')}_extraction.json`
+  );
+}
+
+export function exportExtractionCsv(records: ExtractedRecord[], schemaName: string) {
+  const escapeCsv = (val: string) => `"${String(val).replace(/"/g, '""')}"`;
+  const headers = ['Category', 'Field', 'Value', 'Source Document', 'Chunk ID'];
+  const lines = [
+    headers.map(escapeCsv).join(','),
+    ...records.map((r) => [r.category, r.field, r.value, r.sourceDocument, r.chunkId].map(escapeCsv).join(',')),
+  ];
+  triggerDownload(
+    new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' }),
+    `${schemaName.toLowerCase().replace(/\s+/g, '_')}_extraction.csv`
+  );
+}
+
+export function exportExtractionXlsx(records: ExtractedRecord[], schemaName: string) {
+  const worksheet = XLSX.utils.json_to_sheet(
+    records.map((r) => ({
+      Category: r.category,
+      Field: r.field,
+      Value: r.value,
+      'Source Document': r.sourceDocument,
+      'Chunk ID': r.chunkId,
+    }))
+  );
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Extracted Data');
+  const out = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
+  triggerDownload(
+    new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    `${schemaName.toLowerCase().replace(/\s+/g, '_')}_extraction.xlsx`
+  );
+}
+
+export function reportToMarkdown(report: GeneratedReport): string {
+  const lines: string[] = [
+    `# ${report.title}`,
+    `Generated: ${new Date(report.createdAt).toLocaleString()}`,
+    '',
+    '## Executive Summary',
+    report.executiveSummary,
+    '',
+    '## Main Findings',
+    ...report.mainFindings.map((f) => `- ${f}`),
+    '',
+    '## Detailed Analysis',
+    report.analysis,
+    '',
+  ];
+
+  for (const tbl of report.comparativeTables) {
+    lines.push(`### ${tbl.caption}`, '');
+    lines.push(`| ${tbl.headers.join(' | ')} |`);
+    lines.push(`| ${tbl.headers.map(() => '---').join(' | ')} |`);
+    for (const row of tbl.rows) {
+      lines.push(`| ${row.join(' | ')} |`);
+    }
+    lines.push('');
+  }
+
+  lines.push('## Conclusion', report.conclusion, '');
+  lines.push('## References', ...report.references.map((r, i) => `${i + 1}. ${r}`));
+  return lines.join('\n');
+}
+
+export function exportReportMarkdown(report: GeneratedReport) {
+  const md = reportToMarkdown(report);
+  triggerDownload(
+    new Blob([md], { type: 'text/markdown;charset=utf-8' }),
+    `${report.title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.md`
+  );
+}
+
+export function exportReportTxt(report: GeneratedReport) {
+  const md = reportToMarkdown(report).replace(/^#+\s*/gm, '');
+  triggerDownload(
+    new Blob([md], { type: 'text/plain;charset=utf-8' }),
+    `${report.title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.txt`
+  );
+}
+
+export function exportReportPdf(report: GeneratedReport) {
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const margin = 48;
+  const maxWidth = doc.internal.pageSize.getWidth() - margin * 2;
+  const pageHeight = doc.internal.pageSize.getHeight();
+  let y = 56;
+
+  const ensureSpace = (needed: number) => {
+    if (y + needed > pageHeight - 48) {
+      doc.addPage();
+      y = 56;
+    }
+  };
+
+  const addHeading = (text: string, size = 13) => {
+    ensureSpace(28);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(size);
+    doc.setTextColor(30, 41, 59);
+    const wrapped = doc.splitTextToSize(text, maxWidth);
+    doc.text(wrapped, margin, y);
+    y += wrapped.length * (size + 4) + 6;
+  };
+
+  const addBody = (text: string, size = 10.5) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(size);
+    doc.setTextColor(51, 65, 85);
+    const wrapped = doc.splitTextToSize(text, maxWidth) as string[];
+    for (const line of wrapped) {
+      ensureSpace(16);
+      doc.text(line, margin, y);
+      y += 15;
+    }
+    y += 8;
+  };
+
+  addHeading(report.title, 18);
+  addBody(`Generated by DocuMind AI · ${new Date(report.createdAt).toLocaleString()}`, 9.5);
+
+  addHeading('Executive Summary');
+  addBody(report.executiveSummary);
+
+  addHeading('Main Findings');
+  for (const finding of report.mainFindings) {
+    addBody(`• ${finding}`);
+  }
+
+  addHeading('Detailed Analysis');
+  addBody(report.analysis);
+
+  for (const tbl of report.comparativeTables) {
+    addHeading(tbl.caption, 11.5);
+    addBody(tbl.headers.join(' | '), 9.5);
+    for (const row of tbl.rows) {
+      addBody(row.join(' | '), 9.5);
+    }
+  }
+
+  addHeading('Conclusion');
+  addBody(report.conclusion);
+
+  if (report.references.length > 0) {
+    addHeading('References');
+    report.references.forEach((ref, idx) => addBody(`${idx + 1}. ${ref}`, 9.5));
+  }
+
+  doc.save(`${report.title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.pdf`);
+}
+
+export async function exportReportDocx(report: GeneratedReport) {
+  const children: Array<Paragraph | Table> = [
+    new Paragraph({
+      text: report.title,
+      heading: HeadingLevel.TITLE,
+    }),
+    new Paragraph({
+      children: [
+        new TextRun({
+          text: `Generated by DocuMind AI · ${new Date(report.createdAt).toLocaleString()}`,
+          italics: true,
+          size: 20,
+        }),
+      ],
+    }),
+    new Paragraph({ text: 'Executive Summary', heading: HeadingLevel.HEADING_1 }),
+    new Paragraph({ text: report.executiveSummary }),
+    new Paragraph({ text: 'Main Findings', heading: HeadingLevel.HEADING_1 }),
+    ...report.mainFindings.map(
+      (f) =>
+        new Paragraph({
+          text: f,
+          bullet: { level: 0 },
+        })
+    ),
+    new Paragraph({ text: 'Detailed Analysis', heading: HeadingLevel.HEADING_1 }),
+    ...report.analysis.split('\n\n').map((para) => new Paragraph({ text: para })),
+  ];
+
+  for (const tbl of report.comparativeTables) {
+    children.push(new Paragraph({ text: tbl.caption, heading: HeadingLevel.HEADING_2 }));
+    const tableRows = [
+      new TableRow({
+        children: tbl.headers.map(
+          (h) =>
+            new TableCell({
+              children: [new Paragraph({ children: [new TextRun({ text: h, bold: true })] })],
+            })
+        ),
+      }),
+      ...tbl.rows.map(
+        (r) =>
+          new TableRow({
+            children: r.map(
+              (cell) =>
+                new TableCell({
+                  children: [new Paragraph({ text: cell })],
+                })
+            ),
+          })
+      ),
+    ];
+    children.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: tableRows,
+      })
+    );
+  }
+
+  children.push(new Paragraph({ text: 'Conclusion', heading: HeadingLevel.HEADING_1 }));
+  children.push(new Paragraph({ text: report.conclusion }));
+
+  if (report.references.length > 0) {
+    children.push(new Paragraph({ text: 'References', heading: HeadingLevel.HEADING_1 }));
+    report.references.forEach((r, idx) => {
+      children.push(new Paragraph({ text: `${idx + 1}. ${r}` }));
+    });
+  }
+
+  const wordDoc = new Document({
+    sections: [{ children }],
+  });
+  const blob = await Packer.toBlob(wordDoc);
+  triggerDownload(blob, `${report.title.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.docx`);
+}

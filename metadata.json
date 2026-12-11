@@ -1,0 +1,6 @@
+{
+  "name": "DocuMind AI",
+  "description": "Intelligence Beyond Documents — Enterprise AI document intelligence platform with RAG retrieval, source citations, summarization, comparison, extraction, multimodal analysis, and report generation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

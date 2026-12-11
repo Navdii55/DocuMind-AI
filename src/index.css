@@ -1,0 +1,245 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 1.5px solid rgba(56, 189, 248, 0.55);
+  outline-offset: 2px;
+}
+
+.workspace-shell {
+  --workspace-canvas: #ffffff;
+  --workspace-surface: #ffffff;
+  --workspace-raised: #f1f5f9;
+  --workspace-border: #e2e8f0;
+  --workspace-muted: #475569;
+  --workspace-focus: #0284c7;
+  --workspace-primary: #132038;
+  --workspace-primary-hover: #223653;
+  --workspace-primary-text: #ffffff;
+  --workspace-field: #f8fafc;
+  background: var(--workspace-canvas);
+}
+
+.dark .workspace-shell {
+  --workspace-canvas: #0b111e;
+  --workspace-surface: #111a2b;
+  --workspace-raised: #1a2740;
+  --workspace-border: #273449;
+  --workspace-muted: #aab8cd;
+  --workspace-focus: #38bdf8;
+  --workspace-primary: #38bdf8;
+  --workspace-primary-hover: #7dd3fc;
+  --workspace-primary-text: #0f172a;
+  --workspace-field: #0d192d;
+}
+
+@utility workspace-page {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 1rem;
+
+  @media (width >= 640px) { padding: 1.5rem; }
+  @media (width >= 1024px) { padding-inline: 2rem; }
+}
+
+@utility workspace-panel {
+  min-width: 0;
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.5rem;
+  background-color: var(--workspace-surface);
+}
+
+@utility workspace-field {
+  min-height: 2.25rem;
+  border: 1px solid var(--workspace-border);
+  border-radius: 0.375rem;
+  background-color: var(--workspace-field);
+  font-size: 0.875rem;
+}
+
+@utility workspace-action {
+  min-height: 2.25rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+@utility workspace-primary {
+  background-color: var(--workspace-primary);
+  color: var(--workspace-primary-text);
+
+  &:enabled:hover { background-color: var(--workspace-primary-hover); }
+}
+
+@utility workspace-secondary {
+  border: 1px solid var(--workspace-border);
+  background-color: var(--workspace-surface);
+
+  &:is(:enabled, label):hover { background-color: var(--workspace-raised); }
+}
+
+@utility workspace-icon-action {
+  display: inline-grid;
+  min-width: 2rem;
+  min-height: 2rem;
+  place-items: center;
+  border-radius: 0.375rem;
+
+  &:enabled:hover { background-color: var(--workspace-raised); }
+}
+
+.workspace-heading {
+  --workspace-border: #64748b;
+  --workspace-surface: #1d2d48;
+  --workspace-raised: #2a3d5d;
+  --workspace-field: #0d192d;
+  --workspace-primary: #38bdf8;
+  --workspace-primary-hover: #7dd3fc;
+  --workspace-primary-text: #0f172a;
+  border-left: 2px solid #38bdf8;
+  border-radius: 0.75rem;
+  background-color: #132038;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  color: #ffffff;
+}
+
+.workspace-heading :is(h1, h2) {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.workspace-heading p { color: #cbd5e1; }
+
+.workspace-heading :is(button, select, label):not(.workspace-primary) { color: #f1f5f9; }
+
+.workspace-panel > header,
+.workspace-shell table > thead {
+  background-color: var(--workspace-raised);
+}
+
+.workspace-shell :is(input[type="checkbox"], input[type="radio"], input[type="range"]) {
+  accent-color: var(--workspace-focus);
+}
+
+.workspace-segment-indicator {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 0.375rem;
+  background-color: var(--workspace-primary);
+}
+
+.workspace-shell button[aria-pressed="true"]:has(.workspace-segment-indicator) {
+  color: var(--workspace-primary-text);
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.48);
+}
+
+.workspace-shell :is(button, [role="button"], .workspace-action, input, select, textarea) {
+  transition: background-color 140ms ease-out, color 140ms ease-out,
+    border-color 140ms ease-out, transform 140ms ease-out;
+}
+
+.workspace-shell :is(button, [role="button"], a, input, select, textarea, [tabindex]):focus-visible,
+.workspace-shell label.workspace-action:focus-within {
+  outline: 2px solid var(--workspace-focus);
+  outline-offset: 2px;
+}
+
+.index-navigation button:focus-visible,
+.workspace-heading :is(button, input, select):focus-visible {
+  outline-color: #38bdf8;
+}
+
+.workspace-shell button:disabled { cursor: not-allowed; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-shell :is(button, label).workspace-action:active:not(:disabled),
+  :is(.document-index, .index-navigation, .index-toolbar) button:enabled:active {
+    transform: scale(0.98);
+  }
+
+  .index-enter {
+    animation: index-enter 160ms ease-out both;
+  }
+
+  .index-fade {
+    animation: index-fade 160ms ease-out both;
+  }
+
+  .index-drawer {
+    animation: index-drawer 180ms ease-out both;
+  }
+}
+
+@keyframes index-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes index-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes index-drawer {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
